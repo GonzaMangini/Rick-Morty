@@ -328,31 +328,33 @@ export default function CharacterSelector({
               >Next</button>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {loadingList1 && (
-              Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="flex gap-3 rounded-lg border border-zinc-200/30 p-3 ring-1 ring-black/5 dark:border-zinc-700/50">
-                  <div className="h-16 w-16 rounded-md skeleton" />
-                  <div className="flex-1 space-y-2">
-                    <div className="skeleton skeleton-line w-40" />
-                    <div className="skeleton skeleton-line w-24" />
+          <div className="max-h-96 overflow-auto pr-1 custom-scroll">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {loadingList1 && (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex gap-3 rounded-lg border border-zinc-200/30 p-3 ring-1 ring-black/5 dark:border-zinc-700/50">
+                    <div className="h-16 w-16 rounded-md skeleton" />
+                    <div className="flex-1 space-y-2">
+                      <div className="skeleton skeleton-line w-40" />
+                      <div className="skeleton skeleton-line w-24" />
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-            {!loadingList1 && errorList1 && (
-              <p className="col-span-2 text-sm text-red-500">{errorList1}</p>
-            )}
-            {!loadingList1 && !errorList1 && list1.slice(0, 10).map((c) => (
-              <SelectableCard
-                key={c.id}
-                c={c}
-                selected={selected1 === c.id}
-                onToggle={toggle}
-                group="g1"
-                disabled={selectedChar2 !== null && selectedChar2.id === c.id}
-              />
-            ))}
+                ))
+              )}
+              {!loadingList1 && errorList1 && (
+                <p className="col-span-2 text-sm text-red-500">{errorList1}</p>
+              )}
+              {!loadingList1 && !errorList1 && list1.map((c) => (
+                <SelectableCard
+                  key={c.id}
+                  c={c}
+                  selected={selected1 === c.id}
+                  onToggle={toggle}
+                  group="g1"
+                  disabled={selectedChar2 !== null && selectedChar2.id === c.id}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -375,31 +377,33 @@ export default function CharacterSelector({
               >Next</button>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {loadingList2 && (
-              Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="flex gap-3 rounded-lg border border-zinc-200/30 p-3 ring-1 ring-black/5 dark:border-zinc-700/50">
-                  <div className="h-16 w-16 rounded-md skeleton" />
-                  <div className="flex-1 space-y-2">
-                    <div className="skeleton skeleton-line w-40" />
-                    <div className="skeleton skeleton-line w-24" />
+          <div className="max-h-96 overflow-auto pr-1 custom-scroll">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {loadingList2 && (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex gap-3 rounded-lg border border-zinc-200/30 p-3 ring-1 ring-black/5 dark:border-zinc-700/50">
+                    <div className="h-16 w-16 rounded-md skeleton" />
+                    <div className="flex-1 space-y-2">
+                      <div className="skeleton skeleton-line w-40" />
+                      <div className="skeleton skeleton-line w-24" />
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-            {!loadingList2 && errorList2 && (
-              <p className="col-span-2 text-sm text-red-500">{errorList2}</p>
-            )}
-            {!loadingList2 && !errorList2 && list2.slice(0, 10).map((c) => (
-              <SelectableCard
-                key={c.id}
-                c={c}
-                selected={selected2 === c.id}
-                onToggle={toggle}
-                group="g2"
-                disabled={selectedChar1 !== null && selectedChar1.id === c.id}
-              />
-            ))}
+                ))
+              )}
+              {!loadingList2 && errorList2 && (
+                <p className="col-span-2 text-sm text-red-500">{errorList2}</p>
+              )}
+              {!loadingList2 && !errorList2 && list2.map((c) => (
+                <SelectableCard
+                  key={c.id}
+                  c={c}
+                  selected={selected2 === c.id}
+                  onToggle={toggle}
+                  group="g2"
+                  disabled={selectedChar1 !== null && selectedChar1.id === c.id}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </section>
