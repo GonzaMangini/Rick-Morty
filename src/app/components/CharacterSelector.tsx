@@ -37,18 +37,23 @@ function SelectableCard({
   selected,
   onToggle,
   group,
+  disabled = false,
 }: {
   c: CharacterClient;
   selected: boolean;
   onToggle: (id: number, group: "g1" | "g2") => void;
   group: "g1" | "g2";
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      onClick={() => onToggle(c.id, group)}
+      onClick={() => !disabled && onToggle(c.id, group)}
+      disabled={disabled}
+      title={disabled ? "Este personaje ya está seleccionado en el otro grupo" : undefined}
       className={`flex items-start gap-3 rounded-lg border p-3 text-left shadow-sm ring-1 transition
-      ${selected ? "border-blue-500 ring-blue-500/40" : "border-zinc-200/30 ring-black/5 dark:border-zinc-700/50 hover:shadow-md hover:ring-blue-500/20 cursor-pointer"}`}
+      ${selected ? "border-blue-500 ring-blue-500/40" : "border-zinc-200/30 ring-black/5 dark:border-zinc-700/50"}
+      ${disabled ? "opacity-50 cursor-not-allowed" : "hover:shadow-md hover:ring-blue-500/20 cursor-pointer"}`}
       style={selected ? ({ animation: "selectPop .18s ease-out, selectGlow .8s ease-out" } as React.CSSProperties) : undefined}
     >
       <div className="shrink-0 overflow-hidden rounded-md ring-1 ring-black/10">
@@ -169,10 +174,26 @@ export default function CharacterSelector({
   const [loading2, setLoading2] = useState(false);
   const [error1, setError1] = useState<string | null>(null);
   const [error2, setError2] = useState<string | null>(null);
+  const duplicateErrorMsg = "No puedes seleccionar el mismo personaje en ambos grupos.";
+  const isDuplicateSelection = useMemo(() => {
+    if (!selectedChar1 || !selectedChar2) return false;
+    return selectedChar1.id === selectedChar2.id;
+  }, [selectedChar1, selectedChar2]);
 
+  const [clearing, setClearing] = useState(false);
+  const [clearedTick, setClearedTick] = useState(0);
   const clearSelection = () => {
-    setSelected1(null);
-    setSelected2(null);
+    if (!selectedChar1 && !selectedChar2) return; // nada que limpiar
+    setClearing(true);
+    // Espera la animación y luego limpia
+    setTimeout(() => {
+      setSelected1(null);
+      setSelected2(null);
+      setSelectedChar1(null);
+      setSelectedChar2(null);
+      setClearing(false);
+      setClearedTick((x) => x + 1);
+    }, 350);
   };
 
   useEffect(() => {
@@ -182,6 +203,12 @@ export default function CharacterSelector({
     setEpisodesError(null);
 
     if (!c1 || !c2) return;
+    if (c1.id === c2.id) {
+      // Selección duplicada: limpiar episodios compartidos y setear error
+      setSharedEpisodes([]);
+      setEpisodesError(duplicateErrorMsg);
+      return;
+    }
 
     const set1 = new Set(c1.episode);
     const inter = c2.episode.filter((e) => set1.has(e));
@@ -316,13 +343,14 @@ export default function CharacterSelector({
             {!loadingList1 && errorList1 && (
               <p className="col-span-2 text-sm text-red-500">{errorList1}</p>
             )}
-            {!loadingList1 && !errorList1 && list1.map((c) => (
+            {!loadingList1 && !errorList1 && list1.slice(0, 10).map((c) => (
               <SelectableCard
                 key={c.id}
                 c={c}
                 selected={selected1 === c.id}
                 onToggle={toggle}
                 group="g1"
+                disabled={selectedChar2 !== null && selectedChar2.id === c.id}
               />
             ))}
           </div>
@@ -362,13 +390,14 @@ export default function CharacterSelector({
             {!loadingList2 && errorList2 && (
               <p className="col-span-2 text-sm text-red-500">{errorList2}</p>
             )}
-            {!loadingList2 && !errorList2 && list2.map((c) => (
+            {!loadingList2 && !errorList2 && list2.slice(0, 10).map((c) => (
               <SelectableCard
                 key={c.id}
                 c={c}
                 selected={selected2 === c.id}
                 onToggle={toggle}
                 group="g2"
+                disabled={selectedChar1 !== null && selectedChar1.id === c.id}
               />
             ))}
           </div>
@@ -376,139 +405,151 @@ export default function CharacterSelector({
       </section>
 
       {/* Combined bottom section: selected characters + shared episodes in the middle */}
-      <section className="mt-8 rounded-xl border border-zinc-200/30 p-4 dark:border-zinc-700/50">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Personajes Seleccionados</h2>
-          <button
-            type="button"
-            onClick={clearSelection}
-            className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800"
-          >
-            Limpiar selección
-          </button>
-        </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {/* Left: Selected from Group 1 */}
-          <div className="rounded-lg border border-zinc-200/30 p-3 dark:border-zinc-700/50">
-            <h3 className="mb-2 text-sm font-semibold">Grupo 1</h3>
-            {selectedChar1 ? (
-              <>
-                <SelectableCard c={selectedChar1} selected={true} onToggle={(id, group) => toggle(id, group)} group="g1" />
-                <div className="mt-3">
-                  <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Episodios</h4>
-                  {loading1 ? (
-                    <ul className="space-y-1">
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <li key={i} className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50">
-                          <span className="skeleton skeleton-line w-36" />
-                          <span className="skeleton skeleton-line w-16" />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : error1 ? (
-                    <p className="text-sm text-red-500">{error1}</p>
-                  ) : episodes1.length === 0 ? (
-                    <p className="text-sm text-zinc-500">Sin episodios.</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {episodes1.map((e, idx) => (
+      {(() => {
+        const allCleared = !selectedChar1 && !selectedChar2;
+        const animClass = clearing
+          ? 'animate-[fadeOutSoft_0.35s_ease_forwards]'
+          : allCleared
+          ? 'animate-[fadeInUp_0.3s_ease]'
+          : '';
+        return (
+          <section key={`combined-${clearedTick}`} className={`mt-8 rounded-xl border border-zinc-200/30 p-4 dark:border-zinc-700/50 ${animClass}`}>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Personajes Seleccionados</h2>
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800"
+              >
+                Limpiar selección
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {/* Left: Selected from Group 1 */}
+              <div className="rounded-lg border border-zinc-200/30 p-3 dark:border-zinc-700/50">
+                <h3 className="mb-2 text-sm font-semibold">Grupo 1</h3>
+                {selectedChar1 ? (
+                  <>
+                    <SelectableCard c={selectedChar1} selected={true} onToggle={(id, group) => toggle(id, group)} group="g1" />
+                    <div className="mt-3">
+                      <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Episodios</h4>
+                      {loading1 ? (
+                        <ul className="space-y-1">
+                          {Array.from({ length: 6 }).map((_, i) => (
+                            <li key={i} className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50">
+                              <span className="skeleton skeleton-line w-36" />
+                              <span className="skeleton skeleton-line w-16" />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : error1 ? (
+                        <p className="text-sm text-red-500">{error1}</p>
+                      ) : episodes1.length === 0 ? (
+                        <p className="text-sm text-zinc-500">Sin episodios.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {episodes1.map((e, idx) => (
+                            <li
+                              key={e.id}
+                              className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50"
+                              style={{ animation: "fadeInUp .35s ease both", animationDelay: `${idx * 60}ms` }}
+                            >
+                              <span className="font-medium">{e.name}</span>
+                              <span className="text-zinc-500">{e.episode}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-zinc-500">Elige un personaje del Grupo 1.</p>
+                )}
+              </div>
+
+              {/* Center: Shared episodes */}
+              <div className="rounded-lg border border-zinc-200/30 p-3 dark:border-zinc-700/50">
+                <h3 className="mb-2 text-sm font-semibold">Episodios en común</h3>
+                {isDuplicateSelection ? (
+                  <p className="text-sm text-red-600">{duplicateErrorMsg}</p>
+                ) : selected1 === null || selected2 === null ? (
+                  <p className="text-sm text-zinc-500">Selecciona 1 personaje de cada grupo.</p>
+                ) : loadingEpisodes ? (
+                  <ul className="space-y-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <li key={i} className="flex items-center justify-between rounded-md border border-zinc-200/30 p-2 text-sm dark:border-zinc-700/50">
+                        <span className="skeleton skeleton-line w-48" />
+                        <span className="skeleton skeleton-line w-24" />
+                      </li>
+                    ))}
+                  </ul>
+                ) : episodesError ? (
+                  <p className="text-sm text-red-500">{episodesError}</p>
+                ) : sharedEpisodes.length === 0 ? (
+                  <p className="text-sm text-zinc-500">No comparten episodios.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {sharedEpisodes
+                      .sort((a, b) => a.id - b.id)
+                      .map((e, idx) => (
                         <li
                           key={e.id}
-                          className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50"
-                          style={{ animation: "fadeInUp .35s ease both", animationDelay: `${idx * 60}ms` }}
+                          className="flex items-center justify-between rounded-md border border-zinc-200/30 p-2 text-sm dark:border-zinc-700/50"
+                          style={{ animation: "fadeInUp .35s ease both", animationDelay: `${idx * 70}ms` }}
                         >
                           <span className="font-medium">{e.name}</span>
-                          <span className="text-zinc-500">{e.episode}</span>
+                          <span className="text-zinc-500">{e.episode} · {e.air_date}</span>
                         </li>
                       ))}
-                    </ul>
-                  )}
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-zinc-500">Elige un personaje del Grupo 1.</p>
-            )}
-          </div>
+                  </ul>
+                )}
+              </div>
 
-          {/* Center: Shared episodes */}
-          <div className="rounded-lg border border-zinc-200/30 p-3 dark:border-zinc-700/50">
-            <h3 className="mb-2 text-sm font-semibold">Episodios en común</h3>
-            {selected1 === null || selected2 === null ? (
-              <p className="text-sm text-zinc-500">Selecciona 1 personaje de cada grupo.</p>
-            ) : loadingEpisodes ? (
-              <ul className="space-y-2">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <li key={i} className="flex items-center justify-between rounded-md border border-zinc-200/30 p-2 text-sm dark:border-zinc-700/50">
-                    <span className="skeleton skeleton-line w-48" />
-                    <span className="skeleton skeleton-line w-24" />
-                  </li>
-                ))}
-              </ul>
-            ) : episodesError ? (
-              <p className="text-sm text-red-500">{episodesError}</p>
-            ) : sharedEpisodes.length === 0 ? (
-              <p className="text-sm text-zinc-500">No comparten episodios.</p>
-            ) : (
-              <ul className="space-y-2">
-                {sharedEpisodes
-                  .sort((a, b) => a.id - b.id)
-                  .map((e, idx) => (
-                    <li
-                      key={e.id}
-                      className="flex items-center justify-between rounded-md border border-zinc-200/30 p-2 text-sm dark:border-zinc-700/50"
-                      style={{ animation: "fadeInUp .35s ease both", animationDelay: `${idx * 70}ms` }}
-                    >
-                      <span className="font-medium">{e.name}</span>
-                      <span className="text-zinc-500">{e.episode} · {e.air_date}</span>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Right: Selected from Group 2 */}
-          <div className="rounded-lg border border-zinc-200/30 p-3 dark:border-zinc-700/50">
-            <h3 className="mb-2 text-sm font-semibold">Grupo 2</h3>
-            {selectedChar2 ? (
-              <>
-                <SelectableCard c={selectedChar2} selected={true} onToggle={(id, group) => toggle(id, group)} group="g2" />
-                <div className="mt-3">
-                  <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Episodios</h4>
-                  {loading2 ? (
-                    <ul className="space-y-1">
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <li key={i} className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50">
-                          <span className="skeleton skeleton-line w-36" />
-                          <span className="skeleton skeleton-line w-16" />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : error2 ? (
-                    <p className="text-sm text-red-500">{error2}</p>
-                  ) : episodes2.length === 0 ? (
-                    <p className="text-sm text-zinc-500">Sin episodios.</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {episodes2.map((e, idx) => (
-                        <li
-                          key={e.id}
-                          className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50"
-                          style={{ animation: "fadeInUp .35s ease both", animationDelay: `${idx * 60}ms` }}
-                        >
-                          <span className="font-medium">{e.name}</span>
-                          <span className="text-zinc-500">{e.episode}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-zinc-500">Elige un personaje del Grupo 2.</p>
-            )}
-          </div>
-        </div>
-      </section>
+              {/* Right: Selected from Group 2 */}
+              <div className="rounded-lg border border-zinc-200/30 p-3 dark:border-zinc-700/50">
+                <h3 className="mb-2 text-sm font-semibold">Grupo 2</h3>
+                {selectedChar2 ? (
+                  <>
+                    <SelectableCard c={selectedChar2} selected={true} onToggle={(id, group) => toggle(id, group)} group="g2" />
+                    <div className="mt-3">
+                      <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Episodios</h4>
+                      {loading2 ? (
+                        <ul className="space-y-1">
+                          {Array.from({ length: 6 }).map((_, i) => (
+                            <li key={i} className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50">
+                              <span className="skeleton skeleton-line w-36" />
+                              <span className="skeleton skeleton-line w-16" />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : error2 ? (
+                        <p className="text-sm text-red-500">{error2}</p>
+                      ) : episodes2.length === 0 ? (
+                        <p className="text-sm text-zinc-500">Sin episodios.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {episodes2.map((e, idx) => (
+                            <li
+                              key={e.id}
+                              className="flex items-center justify-between rounded border border-zinc-200/30 p-2 text-xs dark:border-zinc-700/50"
+                              style={{ animation: "fadeInUp .35s ease both", animationDelay: `${idx * 60}ms` }}
+                            >
+                              <span className="font-medium">{e.name}</span>
+                              <span className="text-zinc-500">{e.episode}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-zinc-500">Elige un personaje del Grupo 2.</p>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
     </>
   );
 }
